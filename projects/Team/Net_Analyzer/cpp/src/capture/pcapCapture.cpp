@@ -165,8 +165,9 @@ void PcapCapture::got_packet(const struct pcap_pkthdr *header, const u_char *pac
 		IPv4 ip(packet + offset);
 		const TransportProtocol prot = ip.get_protocol();
 
+		/* icmp_type/code são 0 se o pacote não for ICMP; Packet só os usa quando é */
 		Packet packetView(v4, prot, ip.get_source(), ip.get_dest(), ip.get_src_port(), ip.get_dest_port(), header->len,
-						  ip.get_payload_len(), ip.get_payload_ptr());
+						  ip.get_payload_len(), ip.get_payload_ptr(), ip.get_icmp_type(), ip.get_icmp_code());
 		stats->add_packet(packetView);
 		stats->push(packetView);
 	}
@@ -175,7 +176,7 @@ void PcapCapture::got_packet(const struct pcap_pkthdr *header, const u_char *pac
 		IPv6 ip(packet + offset);
 		const TransportProtocol prot = ip.get_protocol();
 		Packet packetView(v6, prot, ip.get_source(), ip.get_dest(), ip.get_src_port(), ip.get_dest_port(), header->len,
-						  ip.get_payload_len(), ip.get_payload_ptr());
+						  ip.get_payload_len(), ip.get_payload_ptr(), ip.get_icmp_type(), ip.get_icmp_code());
 		stats->add_packet(packetView);
 		stats->push(packetView);
 	}

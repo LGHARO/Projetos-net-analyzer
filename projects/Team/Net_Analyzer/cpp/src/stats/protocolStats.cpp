@@ -76,6 +76,19 @@ const char *app_to_str(ApplicationProtocol p) {
 		return "QUIC";
 	case ApplicationProtocol::NTP:
 		return "NTP";
+	/* nomes exibidos na tabela "Application protocols" e nos exports */
+	case ApplicationProtocol::ICMP_ECHO_REQUEST:
+		return "ICMP Echo Req";
+	case ApplicationProtocol::ICMP_ECHO_REPLY:
+		return "ICMP Echo Reply";
+	case ApplicationProtocol::ICMP_UNREACHABLE:
+		return "ICMP Unreachable";
+	case ApplicationProtocol::ICMP_TIME_EXCEEDED:
+		return "ICMP Time Exceeded";
+	case ApplicationProtocol::ICMP_NEIGHBOR_DISC:
+		return "ICMPv6 Neighbor Disc";
+	case ApplicationProtocol::ICMP_OTHER:
+		return "ICMP Other";
 	default:
 		return "UNKNOWN";
 	}

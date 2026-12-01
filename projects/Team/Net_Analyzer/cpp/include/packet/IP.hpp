@@ -20,9 +20,23 @@ class IP_class {
 	std::string src;
 	std::string dst;
 
+	/*
+	 * Campos do cabeçalho ICMP/ICMPv6 (os 2 primeiros bytes da mensagem):
+	 *   - icmp_type: tipo da mensagem (ex.: 8 = echo request no IPv4, 128 no IPv6)
+	 *   - icmp_code: subtipo, refina o significado do type
+	 *                (ex.: type 3 + code 3 = "porta inacessível")
+	 * Ficam na classe base porque tanto IPv4 quanto IPv6 os preenchem.
+	 * Para pacotes que não são ICMP, permanecem 0 e são ignorados.
+	 */
+	uint8_t icmp_type = 0;
+	uint8_t icmp_code = 0;
+
   public:
 	const std::string &get_source() const;
 	const std::string &get_dest() const;
+
+	uint8_t get_icmp_type() const { return icmp_type; }
+	uint8_t get_icmp_code() const { return icmp_code; }
 	// getters
 	/*virtual std::string get_source() = 0;
 	virtual std::string get_dest() = 0;*/

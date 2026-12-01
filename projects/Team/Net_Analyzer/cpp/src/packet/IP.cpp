@@ -73,7 +73,26 @@ void IPv4::handle_udp() {
 
 	protocol = TransportProtocol::UDP;
 }
-void IPv4::handle_icmp() { protocol = TransportProtocol::ICMP; }
+/*
+ * O cabeçalho ICMP começa logo após o cabeçalho IPv4 (ip_hdr + ip_hdr_len),
+ * mesma aritmética de ponteiro usada em handle_tcp/handle_udp.
+ *
+ *   byte 0: type | byte 1: code | bytes 2-3: checksum | resto depende do tipo
+ *
+ * type e code têm 1 byte cada, então não precisam de ntohs (ordem de bytes
+ * só importa para campos de 2+ bytes).
+ */
+void IPv4::handle_icmp() {
+	const auto *icmp = reinterpret_cast<const icmphdr *>(reinterpret_cast<const u_char *>(ip_hdr) + ip_hdr_len);
+	icmp_type = icmp->type;
+	icmp_code = icmp->code;
+
+	/* payload ICMP = tamanho total do datagrama IP - cabeçalho IP - 8 bytes do cabeçalho ICMP */
+	const int icmp_payload = ntohs(ip_hdr->ip_len) - ip_hdr_len - static_cast<int>(sizeof(icmphdr));
+	payload_len = icmp_payload > 0 ? static_cast<uint16_t>(icmp_payload) : 0;
+
+	protocol = TransportProtocol::ICMP;
+}
 void IPv4::handle_icmpv6() { protocol = TransportProtocol::ICMP6; }
 void IPv4::handle_igmp() { protocol = TransportProtocol::IGMP; }
 
@@ -163,7 +182,17 @@ void IPv6::handle_icmp() {
 	protocol = TransportProtocol::ICMP;
 	ptr = nullptr;
 }
+/*
+ * No IPv6, o construtor já percorreu os extension headers, então `ptr`
+ * aponta exatamente para o início da mensagem ICMPv6. O layout dos
+ * 2 primeiros bytes é o mesmo do ICMPv4 (type, code), mas os NÚMEROS
+ * dos tipos são diferentes (ex.: echo request = 128 em vez de 8).
+ */
 void IPv6::handle_icmpv6() {
+	const auto *icmp6 = reinterpret_cast<const icmp6_hdr *>(ptr);
+	icmp_type = icmp6->icmp6_type;
+	icmp_code = icmp6->icmp6_code;
+
 	protocol = TransportProtocol::ICMP6;
 	payload_len = ntohs(ip_hdr->ip6_plen) - sizeof(icmp6_hdr);
 	ptr = nullptr;
