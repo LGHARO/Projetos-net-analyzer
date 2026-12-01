@@ -171,6 +171,7 @@ ftxui::Element View::render_bandwidth(const StatsSnapshot &data) {
 	};
 	return vbox({
 		text(std::format(" Bandwidth: {:.2f} KB / max: {:.2f} KB", data.bandwidth, data.max_bandwidth)) | bold,
+		text(std::format(" Packets/s: {:.0f} / max: {:.0f}", data.pps, data.max_pps)) | bold,
 		graph(fn) | size(HEIGHT, EQUAL, 20) | size(WIDTH, EQUAL, 60) | border | color(Color::Green),
 	});
 }

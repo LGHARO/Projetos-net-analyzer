@@ -1,5 +1,26 @@
 # Changelog
 
+## Pacotes por segundo (PPS)
+
+### Adicionado
+
+- Cálculo de pacotes por segundo na captura ao vivo, feito junto com o de banda em `Stats::update_bandwidth()`: a cada ~1s, `pps = (total_p - last_p) / elapsed`.
+- TUI: linha `Packets/s: <atual> / max: <pico>` abaixo da linha de Bandwidth.
+- Export CSV: a seção de histórico ganha a coluna `packets_per_sec` (`time,bandwidth,packets_per_sec`).
+- Export JSON: `summary` ganha `packets_per_sec` e `max_packets_per_sec`.
+
+### Alterado
+
+- `include/stats/protocolStats.hpp`: `BandwidthPoint` ganha `packets_per_sec`; `StatsSnapshot` ganha `pps`/`max_pps`; `Stats` ganha `last_p`.
+- `src/stats/protocolStats.cpp`: `update_bandwidth()` calcula o PPS e o grava em `bandwidth_history`; `export_csv()`/`export_json()` incluem os novos campos.
+- `src/TUI/view.cpp`: `render_bandwidth` exibe o PPS.
+
+### Limitação conhecida
+
+- O cálculo usa o relógio real (`steady_clock`), então só faz sentido na captura ao vivo. No modo `--offline` o arquivo é lido de uma vez e o PPS não reflete o tráfego real. Para isso seria preciso contar pelo timestamp do pacote (`header->ts`).
+
+---
+
 
 ## 30/11/2026
 

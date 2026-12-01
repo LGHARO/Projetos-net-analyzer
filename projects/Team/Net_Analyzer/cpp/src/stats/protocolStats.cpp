@@ -243,13 +243,19 @@ void Stats::update_bandwidth() {
 		snapshot.bandwidth = delta_bytes / elapsed; // bytes per second
 
 		last_b = snapshot.total_b;
+
+		uint32_t delta_packets = snapshot.total_p - last_p;
+		snapshot.pps = delta_packets / elapsed; // packets per second
+		last_p = snapshot.total_p;
+
 		last_tick = now;
 		const double alpha = 0.2;
 		smooth_bandwidth = alpha * snapshot.bandwidth + (1.0 - alpha) * smooth_bandwidth;
 
-		snapshot.bandwidth_history.push_back({ts, smooth_bandwidth});
+		snapshot.bandwidth_history.push_back({ts, smooth_bandwidth, snapshot.pps});
 	}
 	snapshot.max_bandwidth = std::max(snapshot.max_bandwidth, snapshot.bandwidth);
+	snapshot.max_pps = std::max(snapshot.max_pps, snapshot.pps);
 }
 
 /**
@@ -302,10 +308,10 @@ void Stats::export_csv(const std::string &filename) {
 	}
 
 	// bandwidth
-	file << "time,bandwidth\n";
+	file << "time,bandwidth,packets_per_sec\n";
 
 	for (const auto &p : snapshot.bandwidth_history) {
-		file << p.timestamp << "," << p.bytes_per_sec << "\n";
+		file << p.timestamp << "," << p.bytes_per_sec << "," << p.packets_per_sec << "\n";
 	}
 
 	file.close();
@@ -330,7 +336,9 @@ void Stats::export_json(const std::string &filename) {
 	file << "  \"summary\": {\n";
 	file << "    \"total_packets\": " << snapshot.total_p << ",\n";
 	file << "    \"total_bytes\": " << snapshot.total_b << ",\n";
-	file << "    \"bandwidth\": " << snapshot.bandwidth << "\n";
+	file << "    \"bandwidth\": " << snapshot.bandwidth << ",\n";
+	file << "    \"packets_per_sec\": " << snapshot.pps << ",\n";
+	file << "    \"max_packets_per_sec\": " << snapshot.max_pps << "\n";
 	file << "  },\n";
 
 	// ===== Transport =====
