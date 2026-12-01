@@ -8,6 +8,7 @@
 #include <map>
 #include <queue>
 #include <unordered_map>
+#include <mutex>
 
 struct protocolStats {
 	uint32_t packets = 0;

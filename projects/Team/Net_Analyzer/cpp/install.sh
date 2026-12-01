@@ -12,8 +12,8 @@ install_just() {
         sudo apt install -y just || {
             curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to /usr/local/bin
         }
-    elif command -v dnf &>/dev/null; then
-        sudo dnf install -y just
+    # elif command -v dnf &>/dev/null; then
+    #     sudo dnf install -y just
     elif command -v pacman &>/dev/null; then
         sudo pacman -S --needed just
     else
@@ -25,8 +25,8 @@ install_deps() {
     echo "==> Installing build dependencies..."
     if command -v apt &>/dev/null; then
         sudo apt install -y libboost-program-options-dev libpcap-dev cmake ninja-build g++ clang-tidy clang-format
-    elif command -v dnf &>/dev/null; then
-        sudo dnf install -y boost-devel libpcap-devel cmake ninja-build gcc-c++ clang-tools-extra
+    # elif command -v dnf &>/dev/null; then
+    #     sudo dnf install -y boost-devel libpcap-devel cmake ninja-build gcc-c++ clang-tools-extra
     elif command -v pacman &>/dev/null; then
         sudo pacman -S --needed boost libpcap cmake ninja gcc clang
     else
