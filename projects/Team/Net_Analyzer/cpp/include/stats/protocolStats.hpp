@@ -30,6 +30,7 @@ struct IPStats {
 struct BandwidthPoint {
 	double timestamp;
 	double bytes_per_sec;
+	double packets_per_sec;
 };
 
 struct StatsSnapshot {
@@ -44,6 +45,9 @@ struct StatsSnapshot {
 	std::vector<BandwidthPoint> bandwidth_history;
 	double bandwidth = 0;
 	double max_bandwidth = 0;
+	// packets per second
+	double pps = 0;
+	double max_pps = 0;
 };
 
 /**
@@ -63,6 +67,7 @@ class Stats {
 	std::mutex mtx;
 
 	uint32_t last_b = 0;
+	uint32_t last_p = 0;
 
 	std::chrono::steady_clock::time_point last_tick;
 
