@@ -209,7 +209,6 @@ ftxui::Element View::render_packets(const StatsSnapshot &data) {
 				 table.Render() | flex}) |
 		   flex;
 }
-<<<<<<< HEAD
 
 
 ftxui::Color View::proto_to_color(const std::string proto) {
@@ -252,7 +251,6 @@ ftxui::Color View::proto_to_color(const std::string proto) {
 		return Color::Red;
 	}
 }
-=======
 /**
  * @brief Renders the DNS query log (Desafio 5), most recent first.
  */
@@ -270,4 +268,3 @@ ftxui::Element View::render_dns_log(const StatsSnapshot &data) {
 	table.SelectRow(0).Border(DOUBLE);
 	return vbox({title, table.Render() | frame | vscroll_indicator | flex});
 }
->>>>>>> b70c62bb3f1eb9c6b2c20780ccfa2c7c9eb6cb50

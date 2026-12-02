@@ -1,5 +1,20 @@
 # Changelog
 
+## Cores para os protocolos TCP, UDP e ICMP;
+
+### Desafios concluídos
+
+- [x] **Desafio 3: Codificar Protocolos por Cores na TUI** (Iniciante)
+
+### Adicionado
+
+- Parser de protocolo ou application para cores: Na `view.cpp` foi adicionado a função `proto_to_color` na classe `View`, tal função recebe uma string com um campo protocolo ou application e retorna uma constante `Color` do `ftxui`.
+- Em `render_application`, `render_transport` e `render_packets` foi adicionado um loop que passa pelos linhas fornecidas pelo `data` e retira uma coluna que representa ou o protocolo ou a aplicação. Com esta informação, a linha da informação extraida recebe a uma cor de acordo com o retorno da função `proto_to_color`.
+
+### Alterado
+
+---
+
 ## Log de consultas DNS
 
 ### Desafios concluídos
