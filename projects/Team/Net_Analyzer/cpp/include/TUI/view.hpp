@@ -19,6 +19,7 @@ class View {
 	static ftxui::Element render_pairs(const StatsSnapshot &data);
 	static ftxui::Element render_bandwidth(const StatsSnapshot &data);
 	static ftxui::Element render_packets(const StatsSnapshot &data);
+	static ftxui::Element render_dns_log(const StatsSnapshot &data);
 
 	static ftxui::Element render_footer(bool capture_finished, std::chrono::seconds timer);
 };

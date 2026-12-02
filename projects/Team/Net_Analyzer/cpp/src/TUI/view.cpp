@@ -23,6 +23,7 @@ ftxui::Element View::render(const StatsSnapshot &data, const std::string &interf
 						  transport_section,
 						  separator(),
 						  ip_section,
+						  render_dns_log(data) | border | flex,
 					  }) |
 					  flex_grow;
 
@@ -187,4 +188,21 @@ ftxui::Element View::render_packets(const StatsSnapshot &data) {
 
 				 table.Render() | flex}) |
 		   flex;
+}
+/**
+ * @brief Renders the DNS query log (Desafio 5), most recent first.
+ */
+ftxui::Element View::render_dns_log(const StatsSnapshot &data) {
+	auto title = text(std::format("=== DNS queries ({}) ===", data.dns_queries)) | bold;
+	if (data.dns_rows.size() <= 1) {
+		return vbox({title, text("no DNS queries captured yet") | dim});
+	}
+
+	Table table(data.dns_rows);
+	table.SelectAll().Border(LIGHT);
+
+	table.SelectRow(0).Decorate(bold);
+	table.SelectRow(0).SeparatorVertical(LIGHT);
+	table.SelectRow(0).Border(DOUBLE);
+	return vbox({title, table.Render() | frame | vscroll_indicator | flex});
 }
