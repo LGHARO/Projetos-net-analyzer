@@ -21,6 +21,8 @@ add_executable(network-traffic-analyzer main.cpp
         src/cli/argsParse.cpp
         include/cli/filter.hpp
         src/cli/filter.cpp
+        include/tcp/StreamTable.hpp
+        src/tcp/StreamTable.cpp
         include/TUI/view.hpp
         src/TUI/view.cpp
 )
@@ -46,3 +48,7 @@ target_link_libraries(network-traffic-analyzer
         ftxui::dom
         ftxui::component
 )
+
+enable_testing()
+add_executable(test_stream_table tests/test_stream_table.cpp src/tcp/StreamTable.cpp)
+add_test(NAME stream_table COMMAND test_stream_table)

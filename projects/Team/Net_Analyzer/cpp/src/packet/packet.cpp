@@ -261,3 +261,39 @@ std::string dns_qtype_to_str(uint16_t qtype) {
 		return "TYPE" + std::to_string(qtype);
 	}
 }
+
+ApplicationProtocol Packet::classify_application(TransportProtocol transport, uint16_t src_port,
+											 uint16_t dst_port, const uint8_t *payload,
+											 std::size_t payload_len) {
+	if (payload != nullptr && payload_len >= 4 && transport == TransportProtocol::TCP) {
+		if (std::memcmp(payload, "GET ", 4) == 0 || std::memcmp(payload, "POST", 4) == 0 ||
+			std::memcmp(payload, "HEAD", 4) == 0 || std::memcmp(payload, "PUT ", 4) == 0 ||
+			std::memcmp(payload, "HTTP", 4) == 0) {
+			return ApplicationProtocol::HTTP;
+		}
+		if ((src_port == 53 || dst_port == 53) && payload_len >= 12) {
+			return ApplicationProtocol::DNS;
+		}
+		if (payload[0] == 0x16 && payload[1] == 0x03) {
+			return ApplicationProtocol::HTTPS;
+		}
+	}
+
+	const uint16_t port = src_port < dst_port ? src_port : dst_port;
+	switch (port) {
+	case 21:
+		return transport == TransportProtocol::TCP ? ApplicationProtocol::FTP : ApplicationProtocol::UNKNOWN;
+	case 22:
+		return transport == TransportProtocol::TCP ? ApplicationProtocol::SSH : ApplicationProtocol::UNKNOWN;
+	case 25:
+		return transport == TransportProtocol::TCP ? ApplicationProtocol::SMTP : ApplicationProtocol::UNKNOWN;
+	case 53:
+		return transport == TransportProtocol::TCP ? ApplicationProtocol::DNS : ApplicationProtocol::UNKNOWN;
+	case 80:
+		return transport == TransportProtocol::TCP ? ApplicationProtocol::HTTP : ApplicationProtocol::UNKNOWN;
+	case 443:
+		return transport == TransportProtocol::TCP ? ApplicationProtocol::HTTPS : ApplicationProtocol::UNKNOWN;
+	default:
+		return ApplicationProtocol::UNKNOWN;
+	}
+}

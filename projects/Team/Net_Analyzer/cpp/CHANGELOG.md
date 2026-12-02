@@ -96,4 +96,36 @@
 - `src/capture/pcapCapture.cpp`: `got_packet()` repassa `icmp_type`/`icmp_code` ao `Packet`.
 - `src/stats/protocolStats.cpp`: nomes dos novos tipos em `app_to_str()`.
 
-basicamente adicionamos a verificacao do campo de ICMP no fluxo de parsing dos dados do packet 
+basicamente adicionamos a verificacao do campo de ICMP no fluxo de parsing dos dados do packet
+
+---
+
+## 02/12/2026 — Remontagem de Fluxo TCP
+
+### Desafios concluídos
+
+- [x] **Desafio 4: Remontagem de Fluxo TCP** (Intermediário)
+
+### Adicionado
+
+- Nova classe `StreamTable`, com tabelas separadas para os sentidos de uma conexão TCP.
+- Remontagem baseada no número de sequência TCP, em vez da ordem de chegada dos pacotes.
+- Suporte a segmentos fora de ordem, retransmissões e áreas sobrepostas.
+- Reconhecimento de sequências de 32 bits com wraparound.
+- Limites de memória para o tamanho máximo do fluxo e quantidade de segmentos armazenados.
+- Arquivos de teste focados em ordem direta, ordem inversa, retransmissão e SYN em `tests/test_stream_table.cpp`.
+
+### Alterado
+
+- `include/packet/IP.hpp` / `src/packet/IP.cpp`: `IPv4` e `IPv6` agora expõem `tcp_sequence` e `tcp_flags`.
+- `include/tcp/StreamTable.hpp` / `src/tcp/StreamTable.cpp`: armazenamento próprio dos bytes dos segmentos e reconstrução do conteúdo contíguo.
+- `include/packet/packet.hpp` / `src/packet/packet.cpp`: adicionada classificação reutilizável de conteúdo remontado HTTP, HTTPS, DNS e protocolos conhecidos por porta.
+- `include/capture/pcapCapture.hpp` / `src/capture/pcapCapture.cpp`: cada segmento TCP IPv4 ou IPv6 é inserido na tabela de fluxos antes da atualização das estatísticas.
+- `CMakeLists.txt`: inclui os arquivos da nova classe e registra o executável `test_stream_table`.
+
+### Comportamento
+
+- Quando o buffer contíguo recebe novos bytes, ele é analisado novamente para identificar o protocolo de aplicação.
+- Retransmissões não substituem bytes já conhecidos; os primeiros dados recebidos para uma posição são preservados.
+- Fluxos são removidos ao receber TCP RST ou FIN.
+- Pacotes truncados são limitados ao tamanho realmente disponível no buffer do libpcap.

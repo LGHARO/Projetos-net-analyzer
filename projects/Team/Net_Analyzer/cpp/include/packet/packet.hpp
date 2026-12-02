@@ -99,6 +99,10 @@ struct Packet {
 		this->payload_ptr = nullptr;
 	}
 
+	static ApplicationProtocol classify_application(TransportProtocol transport, uint16_t src_port,
+											 uint16_t dst_port, const uint8_t *payload,
+											 std::size_t payload_len);
+
   private:
 	ApplicationProtocol get_application_protocol();
 	ApplicationProtocol classify_icmp() const;

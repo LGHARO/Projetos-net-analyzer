@@ -191,6 +191,23 @@ void PcapCapture::got_packet(const struct pcap_pkthdr *header, const u_char *pac
 						  ip.get_payload_len(), ip.get_payload_ptr(), ip.get_icmp_type(), ip.get_icmp_code(),
 						  captured_payload(header, packet, ip.get_payload_ptr()));
 		packetView.timestamp = to_time_point(header->ts);
+
+		if (prot == TransportProtocol::TCP) {
+			const std::size_t caplen = captured_payload(header, packet, ip.get_payload_ptr());
+			const std::size_t payload_len = std::min<std::size_t>(ip.get_payload_len(), caplen);
+			const StreamTable::Result reassembled = streams.insert(
+				v4, ip.get_source(), ip.get_dest(), ip.get_src_port(), ip.get_dest_port(),
+				ip.get_tcp_sequence(), ip.get_tcp_flags(), ip.get_payload_ptr(), payload_len);
+			if (reassembled.gap_filled && !reassembled.bytes.empty()) {
+				packetView.application_protocol = Packet::classify_application(
+					TransportProtocol::TCP, ip.get_src_port(), ip.get_dest_port(),
+					reassembled.bytes.data(), reassembled.bytes.size());
+			}
+			if ((ip.get_tcp_flags() & TH_RST) != 0 || (ip.get_tcp_flags() & TH_FIN) != 0) {
+				streams.erase(v4, ip.get_source(), ip.get_dest(), ip.get_src_port(), ip.get_dest_port());
+			}
+		}
+
 		stats->add_packet(packetView);
 		stats->push(packetView);
 	}
@@ -202,6 +219,23 @@ void PcapCapture::got_packet(const struct pcap_pkthdr *header, const u_char *pac
 						  ip.get_payload_len(), ip.get_payload_ptr(), ip.get_icmp_type(), ip.get_icmp_code(),
 						  captured_payload(header, packet, ip.get_payload_ptr()));
 		packetView.timestamp = to_time_point(header->ts);
+
+		if (prot == TransportProtocol::TCP) {
+			const std::size_t caplen = captured_payload(header, packet, ip.get_payload_ptr());
+			const std::size_t payload_len = std::min<std::size_t>(ip.get_payload_len(), caplen);
+			const StreamTable::Result reassembled = streams.insert(
+				v6, ip.get_source(), ip.get_dest(), ip.get_src_port(), ip.get_dest_port(),
+				ip.get_tcp_sequence(), ip.get_tcp_flags(), ip.get_payload_ptr(), payload_len);
+			if (reassembled.gap_filled && !reassembled.bytes.empty()) {
+				packetView.application_protocol = Packet::classify_application(
+					TransportProtocol::TCP, ip.get_src_port(), ip.get_dest_port(),
+					reassembled.bytes.data(), reassembled.bytes.size());
+			}
+			if ((ip.get_tcp_flags() & TH_RST) != 0 || (ip.get_tcp_flags() & TH_FIN) != 0) {
+				streams.erase(v6, ip.get_source(), ip.get_dest(), ip.get_src_port(), ip.get_dest_port());
+			}
+		}
+
 		stats->add_packet(packetView);
 		stats->push(packetView);
 	}

@@ -19,6 +19,7 @@
 #define SNAP_LEN 1518
 
 #include "../../include/stats/protocolStats.hpp"
+#include "../../include/tcp/StreamTable.hpp"
 #include "../packet/IP.hpp"
 #include "../packet/packet.hpp"
 
@@ -82,6 +83,7 @@ class PcapCapture {
 	std::atomic<bool> running{false};
 	void stop();
 	Stats *stats = nullptr;
+	StreamTable streams;
 
   public:
 	PcapCapture() = default;

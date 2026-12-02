@@ -56,6 +56,8 @@ void IPv4::handle_tcp() {
 
 	src_port = ntohs(tcp->source);
 	dest_port = ntohs(tcp->dest);
+	tcp_sequence = ntohl(tcp->th_seq);
+	tcp_flags = tcp->th_flags;
 
 	const auto tcp_hdr_len = static_cast<std::size_t>(tcp->doff) * 4U;
 	payload_ptr = reinterpret_cast<const u_char *>(tcp) + tcp_hdr_len;
@@ -159,6 +161,8 @@ void IPv6::handle_tcp() {
 	const auto *const tcp = reinterpret_cast<const tcphdr *>(ptr);
 	dest_port = ntohs(tcp->dest);
 	src_port = ntohs(tcp->source);
+	tcp_sequence = ntohl(tcp->th_seq);
+	tcp_flags = tcp->th_flags;
 
 	const auto tcp_hdr_len = static_cast<std::size_t>(tcp->doff) * 4U;
 	payload_ptr = reinterpret_cast<const uint8_t *>(tcp) + tcp_hdr_len;

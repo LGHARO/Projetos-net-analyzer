@@ -100,6 +100,24 @@ int main(int argc, char **argv) {
 		}
 		return true;
 	});
+
+	component |= ftxui::CatchEvent([&](ftxui::Event event) {
+		if (!event.is_mouse())
+			return false;
+
+		view.hovered_row = -1;
+
+		for (int i = 1; i < view.cell_boxes.size(); i++) {
+			for (const auto& box : view.cell_boxes[i]) {
+				if (box.Contain(event.mouse().x, event.mouse().y)) {
+					view.hovered_row = i;
+					return false;
+				}
+			}
+		}
+
+		return false;
+	});
 	std::thread application_thread;
 	if (!isOffline) {
 		application_thread = std::thread([&] {

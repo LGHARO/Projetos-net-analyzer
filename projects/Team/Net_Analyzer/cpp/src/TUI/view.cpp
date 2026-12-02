@@ -16,19 +16,20 @@ ftxui::Element View::render(const StatsSnapshot &data, const std::string &interf
 							 }) |
 							 border;
 
-	auto ip_section = hbox({render_ip(data) | border | size(HEIGHT, LESS_THAN, 10) | frame | vscroll_indicator,
-
+	auto ip_section = hbox({vbox({
+							render_ip(data) | border | size(HEIGHT, LESS_THAN, 10) | frame | vscroll_indicator,
+							render_dns_log(data) | border | flex,
+						}),
 							render_bandwidth(data) | border | flex});
 
 	auto left_panel = vbox({
 						  transport_section,
 						  separator(),
-						  ip_section,
-						  render_dns_log(data) | border | flex,
+						  ip_section
 					  }) |
 					  flex_grow;
 
-	auto right_panel = render_packets(data) | border | size(WIDTH, EQUAL, 100) | frame | vscroll_indicator;
+	auto right_panel = render_packets(data) | border | size(WIDTH, EQUAL, 180) | frame | vscroll_indicator;
 
 	auto body = hbox({
 					left_panel,
@@ -192,13 +193,34 @@ ftxui::Element View::render_bandwidth(const StatsSnapshot &data) {
 		graph(fn) | size(HEIGHT, EQUAL, 20) | size(WIDTH, EQUAL, 60) | border | color(Color::Green),
 	});
 }
+
+
+
 ftxui::Element View::render_packets(const StatsSnapshot &data) {
 	Table table(data.packets_rows);
 	table.SelectAll().Border(LIGHT);
+	
 
-	for (int i=1; i<data.packets_rows.size();i++) {
-		table.SelectRow(i).Decorate(color(proto_to_color(data.packets_rows[i][1])));
-	}
+	cell_boxes.resize(data.packets_rows.size());
+
+    for (int i = 1; i < data.packets_rows.size(); i++) {
+        table.SelectRow(i).Decorate(
+            color(proto_to_color(data.packets_rows[i][1]))
+        );
+
+        if (hovered_row == i) {
+            table.SelectRow(i).Decorate(inverted);
+        }
+
+        cell_boxes[i].resize(data.packets_rows[i].size());
+
+        for (int j = 0; j < data.packets_rows[i].size(); j++) {
+            table.SelectCell(j, i).DecorateCells(
+                reflect(cell_boxes[i][j])
+            );
+        }
+    }
+	
 
 	table.SelectRow(0).Decorate(bold);
 	table.SelectRow(0).SeparatorVertical(LIGHT);

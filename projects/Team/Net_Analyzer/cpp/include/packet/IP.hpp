@@ -31,12 +31,18 @@ class IP_class {
 	uint8_t icmp_type = 0;
 	uint8_t icmp_code = 0;
 
+	/* TCP fields needed by StreamTable for directional reassembly. */
+	uint32_t tcp_sequence = 0;
+	uint8_t tcp_flags = 0;
+
   public:
 	const std::string &get_source() const;
 	const std::string &get_dest() const;
 
 	uint8_t get_icmp_type() const { return icmp_type; }
 	uint8_t get_icmp_code() const { return icmp_code; }
+	uint32_t get_tcp_sequence() const { return tcp_sequence; }
+	uint8_t get_tcp_flags() const { return tcp_flags; }
 	// getters
 	/*virtual std::string get_source() = 0;
 	virtual std::string get_dest() = 0;*/
