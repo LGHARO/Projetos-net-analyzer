@@ -1,4 +1,5 @@
 #include "../../include/packet/packet.hpp"
+#include <algorithm>
 #include <cstring>
 
 /*
@@ -103,4 +104,160 @@ ApplicationProtocol Packet::get_application_protocol() {
 	}
 
 	return ApplicationProtocol::UNKNOWN;
+}
+
+/*
+ * ===== Desafio 5: log de consultas DNS =====
+ *
+ * Mensagem DNS (RFC 1035 §4.1):
+ *
+ *   bytes 0-1   ID
+ *   bytes 2-3   flags   (bit 15 = QR: 0 consulta, 1 resposta)
+ *   bytes 4-5   QDCOUNT (nº de perguntas)
+ *   bytes 6-11  ANCOUNT, NSCOUNT, ARCOUNT
+ *   bytes 12+   question section:
+ *                 QNAME  = sequência de labels prefixados pelo tamanho,
+ *                          terminada por 0x00  (\x03www\x07example\x03com\x00)
+ *                 QTYPE  (2 bytes)
+ *                 QCLASS (2 bytes)
+ *
+ * Sobre TCP a mensagem vem precedida de 2 bytes com o seu tamanho (RFC 1035 §4.2.2).
+ *
+ * O payload vem da rede, então é tratado como hostil: toda leitura é checada
+ * contra o tamanho realmente capturado, e bytes fora de [A-Za-z0-9-_*] são
+ * escapados como \xHH antes de irem para a TUI/exports (um label pode conter
+ * '.', aspas, ESC de terminal, \0 ...).
+ */
+namespace {
+
+constexpr std::size_t DNS_HEADER_LEN = 12;
+constexpr std::size_t DNS_MAX_NAME_LEN = 255; // limite do formato wire (RFC 1035 §2.3.4)
+
+uint16_t read_u16(const uint8_t *p) { return static_cast<uint16_t>((p[0] << 8) | p[1]); }
+
+void append_escaped_label(std::string &out, const uint8_t *label, std::size_t len) {
+	static constexpr char HEX[] = "0123456789abcdef";
+	for (std::size_t i = 0; i < len; ++i) {
+		const uint8_t c = label[i];
+		/* checagem ASCII explícita: std::isalnum depende do locale */
+		const bool alnum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+		if (alnum || c == '-' || c == '_' || c == '*') {
+			out += static_cast<char>(c);
+		} else {
+			out += "\\x";
+			out += HEX[c >> 4];
+			out += HEX[c & 0x0F];
+		}
+	}
+}
+
+} // namespace
+
+void Packet::parse_dns() {
+	if (payload_ptr == nullptr) {
+		return;
+	}
+
+	const uint8_t *msg = payload_ptr;
+	std::size_t len = std::min<std::size_t>(payload_len, payload_caplen);
+
+	if (transport_protocol == TransportProtocol::TCP) {
+		/* pula o prefixo de tamanho do DNS-sobre-TCP */
+		if (len < 2) {
+			return;
+		}
+		msg += 2;
+		len -= 2;
+	}
+
+	if (len < DNS_HEADER_LEN) {
+		return;
+	}
+
+	const uint16_t flags = read_u16(msg + 2);
+	const uint16_t qdcount = read_u16(msg + 4);
+	if (qdcount == 0) {
+		return;
+	}
+
+	std::string name;
+	std::size_t wire_len = 0; // tamanho do nome no formato wire, para aplicar o limite de 255
+	std::size_t pos = DNS_HEADER_LEN;
+
+	while (true) {
+		if (pos >= len) {
+			return; // truncado
+		}
+		const uint8_t label_len = msg[pos++];
+		if (label_len == 0) {
+			break; // label raiz: fim do QNAME
+		}
+		/*
+		 * 0xC0 = ponteiro de compressão; 0x40/0x80 são reservados.
+		 * Na primeira pergunta não há nada anterior para onde apontar,
+		 * então tratamos como malformado.
+		 */
+		if ((label_len & 0xC0) != 0) {
+			return;
+		}
+		if (pos + label_len > len) {
+			return; // label ultrapassa o buffer capturado
+		}
+		wire_len += 1U + label_len;
+		if (wire_len + 1U > DNS_MAX_NAME_LEN) {
+			return;
+		}
+		if (!name.empty()) {
+			name += '.';
+		}
+		append_escaped_label(name, msg + pos, label_len);
+		pos += label_len;
+	}
+
+	if (pos + 4 > len) {
+		return; // falta QTYPE/QCLASS
+	}
+
+	dns_qtype = read_u16(msg + pos);
+	dns_response = (flags & 0x8000U) != 0;
+	dns_query = name.empty() ? "." : std::move(name);
+}
+
+std::string dns_qtype_to_str(uint16_t qtype) {
+	switch (qtype) {
+	case 1:
+		return "A";
+	case 2:
+		return "NS";
+	case 5:
+		return "CNAME";
+	case 6:
+		return "SOA";
+	case 12:
+		return "PTR";
+	case 15:
+		return "MX";
+	case 16:
+		return "TXT";
+	case 28:
+		return "AAAA";
+	case 33:
+		return "SRV";
+	case 35:
+		return "NAPTR";
+	case 43:
+		return "DS";
+	case 48:
+		return "DNSKEY";
+	case 64:
+		return "SVCB";
+	case 65:
+		return "HTTPS";
+	case 252:
+		return "AXFR";
+	case 255:
+		return "ANY";
+	default:
+		return "TYPE" + std::to_string(qtype);
+	}
 }

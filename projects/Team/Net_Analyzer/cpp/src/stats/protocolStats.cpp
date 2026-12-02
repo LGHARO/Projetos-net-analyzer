@@ -1,6 +1,38 @@
 #include "../../include/stats/protocolStats.hpp"
 #include "ftxui/dom/table.hpp"
+#include <ctime>
 #include <fstream>
+
+namespace {
+/* "HH:MM:SS.mmm" (with_date=false) ou "YYYY-MM-DD HH:MM:SS.mmm", no fuso local */
+std::string format_timestamp(std::chrono::system_clock::time_point tp, bool with_date) {
+	using namespace std::chrono;
+	const std::time_t secs = system_clock::to_time_t(tp);
+	const auto ms = duration_cast<milliseconds>(tp.time_since_epoch()).count() % 1000;
+	std::tm tm{};
+	localtime_r(&secs, &tm);
+	char buf[32];
+	std::strftime(buf, sizeof(buf), with_date ? "%Y-%m-%d %H:%M:%S" : "%H:%M:%S", &tm);
+	return std::format("{}.{:03}", buf, ms);
+}
+
+/* escapa '\' e '"' para JSON; o resto já chega como ASCII imprimível (parse_dns escapa) */
+std::string json_escape(const std::string &in) {
+	std::string out;
+	out.reserve(in.size());
+	for (const char c : in) {
+		if (c == '\\' || c == '"') {
+			out += '\\';
+		}
+		out += c;
+	}
+	return out;
+}
+
+std::string truncate(const std::string &s, std::size_t max) {
+	return s.size() <= max ? s : s.substr(0, max - 3) + "...";
+}
+} // namespace
 
 Stats::Stats() : last_tick(std::chrono::steady_clock::now()) {}
 /**
@@ -39,6 +71,14 @@ void Stats::add_packet(const Packet &packet) {
 	auto key = std::make_pair(packet.src, packet.dst);
 	pairs[key].packets++;
 	pairs[key].bytes += packet.total_len;
+
+	if (!packet.dns_query.empty() && !packet.dns_response) {
+		++snapshot.dns_queries;
+		if (dns_log.size() >= DNS_LOG_MAX) {
+			dns_log.pop_front();
+		}
+		dns_log.push_back({packet.timestamp, packet.src, packet.dst, packet.dns_qtype, packet.dns_query});
+	}
 }
 
 const char *transport_to_str(TransportProtocol p) {
@@ -204,17 +244,40 @@ void Stats::update_pairs(size_t limit) {
 void Stats::update_packets() {
 	std::lock_guard lock(mtx);
 	snapshot.packets_rows.clear();
-	snapshot.packets_rows.push_back({"IPVersion", "Transport protocol", "Source", "Destination", "App protocol"});
+	snapshot.packets_rows.push_back(
+		{"IPVersion", "Transport protocol", "Source", "Destination", "App protocol", "DNS query"});
 
 	for (auto &packet : packets) {
+		std::string dns;
+		if (!packet.dns_query.empty()) {
+			dns = std::format("{} {} {}", packet.dns_response ? "R" : "Q", dns_qtype_to_str(packet.dns_qtype),
+							  truncate(packet.dns_query, 40));
+		}
 		snapshot.packets_rows.push_back({
 			packet.ip_version == IPVersion::v4 ? "IPv4" : "IPv6",
 			transport_to_str(packet.transport_protocol),
 			packet.src,
 			packet.dst,
 			app_to_str(packet.application_protocol),
-
+			dns,
 		});
+	}
+}
+
+/**
+ * @brief Rebuilds the DNS query log table (most recent first).
+ *
+ * @param limit Maximum number of queries to display.
+ */
+void Stats::update_dns_log(size_t limit) {
+	std::lock_guard lock(mtx);
+	snapshot.dns_rows.clear();
+	snapshot.dns_rows.push_back({"Time", "Client", "Server", "Type", "Query"});
+
+	size_t count = 0;
+	for (auto it = dns_log.rbegin(); it != dns_log.rend() && count < limit; ++it, ++count) {
+		snapshot.dns_rows.push_back({format_timestamp(it->timestamp, false), it->src, it->dst,
+									 dns_qtype_to_str(it->qtype), truncate(it->query, 60)});
 	}
 }
 
@@ -313,6 +376,16 @@ void Stats::export_csv(const std::string &filename) {
 	for (const auto &p : snapshot.bandwidth_history) {
 		file << p.timestamp << "," << p.bytes_per_sec << "," << p.packets_per_sec << "\n";
 	}
+	file << "\n";
+
+	// ===== DNS queries =====
+	file << "dns_queries\n";
+	file << "time,client,server,qtype,query\n";
+	for (const auto &q : dns_log) {
+		/* a query nunca contém ',' nem '"' (parse_dns escapa como \xHH), mas cotamos por segurança */
+		file << format_timestamp(q.timestamp, true) << "," << q.src << "," << q.dst << ","
+			 << dns_qtype_to_str(q.qtype) << ",\"" << q.query << "\"\n";
+	}
 
 	file.close();
 }
@@ -395,6 +468,24 @@ void Stats::export_json(const std::string &filename) {
 	}
 
 	file << "\n  ]";
+
+	// ===== DNS queries =====
+	file << ",\n  \"dns_queries\": [\n";
+	first = true;
+	for (const auto &q : dns_log) {
+		if (!first)
+			file << ",\n";
+		first = false;
+
+		file << "    {\n";
+		file << "      \"time\": \"" << format_timestamp(q.timestamp, true) << "\",\n";
+		file << "      \"client\": \"" << q.src << "\",\n";
+		file << "      \"server\": \"" << q.dst << "\",\n";
+		file << "      \"qtype\": \"" << dns_qtype_to_str(q.qtype) << "\",\n";
+		file << "      \"query\": \"" << json_escape(q.query) << "\"\n";
+		file << "    }";
+	}
+	file << "\n  ]\n";
 
 	file << "}\n";
 	file.close();

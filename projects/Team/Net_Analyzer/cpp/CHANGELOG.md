@@ -1,5 +1,40 @@
 # Changelog
 
+## Log de consultas DNS
+
+### Desafios concluídos
+
+- [x] **Desafio 5: Log de Consultas DNS** (Intermediário)
+
+### Adicionado
+
+- Parser da question section DNS (`Packet::parse_dns()`): percorre os labels prefixados pelo tamanho a partir do byte 12 e monta o FQDN, além de ler o `QTYPE` e o bit `QR` (consulta/resposta). Suporta DNS sobre UDP e sobre TCP (prefixo de 2 bytes).
+- Novos campos em `Packet`: `dns_query`, `dns_qtype`, `dns_response` e `timestamp` (vindo de `pcap_pkthdr::ts`, então vale também no `--offline`).
+- TUI: coluna `DNS query` na tabela de pacotes (`Q`/`R`, tipo e nome) e painel `DNS queries (N)` com as consultas mais recentes e seus horários.
+- Export CSV: seção `dns_queries` (`time,client,server,qtype,query`).
+- Export JSON: array `dns_queries`.
+
+### Segurança
+
+- O payload é tratado como hostil: toda leitura é limitada por `min(payload_len, payload_caplen)`, onde `payload_caplen` vem de `header->caplen` (o `len` do cabeçalho UDP pode ser maior que o que foi capturado, ou falso).
+- Pacotes malformados (label além do buffer, ponteiro de compressão na 1ª pergunta, nome > 255 bytes, `QDCOUNT` = 0) são descartados sem preencher `dns_query`.
+- Bytes fora de `[A-Za-z0-9-_*]` nos labels são escapados como `\xHH`, para que sequências de escape de terminal, aspas ou `.` dentro de um label não quebrem a TUI ou os exports.
+- O log guarda no máximo 10.000 consultas (as mais antigas são descartadas), para que um túnel DNS não esgote a memória.
+
+### Alterado
+
+- `include/packet/packet.hpp` / `src/packet/packet.cpp`: campos DNS, `parse_dns()` e `dns_qtype_to_str()`.
+- `src/capture/pcapCapture.cpp`: `got_packet()` repassa o tamanho capturado do payload e o timestamp do pcap.
+- `include/stats/protocolStats.hpp` / `src/stats/protocolStats.cpp`: `DnsLogEntry`, `dns_log`, `update_dns_log()`, coluna nova em `update_packets()` e exports.
+- `src/TUI/view.cpp`: `render_dns_log()`.
+- `main.cpp`: chama `stats.update_dns_log()` no loop da UI e após o modo offline.
+
+### Limitação conhecida
+
+- Só a primeira pergunta é extraída (na prática `QDCOUNT` é sempre 1). Mensagens DNS sobre TCP divididas em vários segmentos não são remontadas.
+
+---
+
 ## Pacotes por segundo (PPS)
 
 ### Adicionado
@@ -14,10 +49,6 @@
 - `include/stats/protocolStats.hpp`: `BandwidthPoint` ganha `packets_per_sec`; `StatsSnapshot` ganha `pps`/`max_pps`; `Stats` ganha `last_p`.
 - `src/stats/protocolStats.cpp`: `update_bandwidth()` calcula o PPS e o grava em `bandwidth_history`; `export_csv()`/`export_json()` incluem os novos campos.
 - `src/TUI/view.cpp`: `render_bandwidth` exibe o PPS.
-
-### Limitação conhecida
-
-- O cálculo usa o relógio real (`steady_clock`), então só faz sentido na captura ao vivo. No modo `--offline` o arquivo é lido de uma vez e o PPS não reflete o tráfego real. Para isso seria preciso contar pelo timestamp do pacote (`header->ts`).
 
 ---
 

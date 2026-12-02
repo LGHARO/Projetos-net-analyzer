@@ -62,6 +62,7 @@ int main(int argc, char **argv) {
 
 		/* full recalculation of statistics after file processing */
 		stats.update_packets();
+		stats.update_dns_log();
 		stats.update_application_stats();
 		stats.update_transport_stats();
 		stats.update_ip_stats(10);
@@ -112,6 +113,7 @@ int main(int argc, char **argv) {
 				}
 
 				stats.update_packets();
+				stats.update_dns_log();
 				stats.update_application_stats();
 				stats.update_transport_stats();
 				stats.update_ip_stats(10);

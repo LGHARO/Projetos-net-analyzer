@@ -139,6 +139,27 @@ void PcapCapture::callback(u_char *user, const struct pcap_pkthdr *header, const
 	self->got_packet(header, packet);
 }
 
+namespace {
+/*
+ * Quantos bytes do payload estão de fato no buffer do pcap.
+ * `header->caplen` é o que foi copiado (limitado pelo snaplen); os tamanhos
+ * declarados nos cabeçalhos IP/UDP podem ser maiores (truncamento) ou falsos.
+ */
+std::size_t captured_payload(const struct pcap_pkthdr *header, const u_char *packet, const uint8_t *payload) {
+	if (payload == nullptr || payload < packet) {
+		return 0;
+	}
+	const auto offset = static_cast<std::size_t>(payload - packet);
+	return offset < header->caplen ? header->caplen - offset : 0;
+}
+
+/* pcap_pkthdr::ts (timeval) -> time_point; funciona tanto ao vivo quanto em --offline */
+std::chrono::system_clock::time_point to_time_point(const timeval &tv) {
+	return std::chrono::system_clock::time_point{std::chrono::seconds{tv.tv_sec} +
+												 std::chrono::microseconds{tv.tv_usec}};
+}
+} // namespace
+
 /**
  * @brief Parses a single captured packet.
  *
@@ -167,7 +188,9 @@ void PcapCapture::got_packet(const struct pcap_pkthdr *header, const u_char *pac
 
 		/* icmp_type/code são 0 se o pacote não for ICMP; Packet só os usa quando é */
 		Packet packetView(v4, prot, ip.get_source(), ip.get_dest(), ip.get_src_port(), ip.get_dest_port(), header->len,
-						  ip.get_payload_len(), ip.get_payload_ptr(), ip.get_icmp_type(), ip.get_icmp_code());
+						  ip.get_payload_len(), ip.get_payload_ptr(), ip.get_icmp_type(), ip.get_icmp_code(),
+						  captured_payload(header, packet, ip.get_payload_ptr()));
+		packetView.timestamp = to_time_point(header->ts);
 		stats->add_packet(packetView);
 		stats->push(packetView);
 	}
@@ -176,7 +199,9 @@ void PcapCapture::got_packet(const struct pcap_pkthdr *header, const u_char *pac
 		IPv6 ip(packet + offset);
 		const TransportProtocol prot = ip.get_protocol();
 		Packet packetView(v6, prot, ip.get_source(), ip.get_dest(), ip.get_src_port(), ip.get_dest_port(), header->len,
-						  ip.get_payload_len(), ip.get_payload_ptr(), ip.get_icmp_type(), ip.get_icmp_code());
+						  ip.get_payload_len(), ip.get_payload_ptr(), ip.get_icmp_type(), ip.get_icmp_code(),
+						  captured_payload(header, packet, ip.get_payload_ptr()));
+		packetView.timestamp = to_time_point(header->ts);
 		stats->add_packet(packetView);
 		stats->push(packetView);
 	}

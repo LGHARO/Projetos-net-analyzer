@@ -34,7 +34,19 @@ struct BandwidthPoint {
 	double packets_per_sec;
 };
 
+/* Desafio 5: uma consulta DNS registrada (só QR=0, respostas não entram no log) */
+struct DnsLogEntry {
+	std::chrono::system_clock::time_point timestamp;
+	std::string src;
+	std::string dst;
+	uint16_t qtype;
+	std::string query;
+};
+
 struct StatsSnapshot {
+	std::vector<std::vector<std::string>> dns_rows;
+	uint32_t dns_queries = 0;
+
 	std::vector<std::vector<std::string>> transport_rows;
 	std::vector<std::vector<std::string>> app_rows;
 	std::vector<std::vector<std::string>> rows;
@@ -81,6 +93,13 @@ class Stats {
 	std::deque<Packet> packets;
 	int limit_packets = 10;
 
+	/*
+	 * Log de consultas DNS. Limitado para que um túnel DNS (milhares de
+	 * consultas/s) não esgote a memória; as mais antigas são descartadas.
+	 */
+	static constexpr std::size_t DNS_LOG_MAX = 10000;
+	std::deque<DnsLogEntry> dns_log;
+
 	StatsSnapshot snapshot;
 
   public:
@@ -108,6 +127,7 @@ class Stats {
 	void update_ip_stats(size_t limit);
 	void update_pairs(size_t limit = 10);
 	void update_packets();
+	void update_dns_log(size_t limit = 15);
 
 	void export_csv(const std::string &filename);
 	void export_json(const std::string &filename);
