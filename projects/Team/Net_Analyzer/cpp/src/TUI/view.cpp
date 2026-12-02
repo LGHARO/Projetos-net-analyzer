@@ -2,6 +2,7 @@
 #include "ftxui/dom/table.hpp"
 
 using namespace ftxui;
+
 ftxui::Element View::render(const StatsSnapshot &data, const std::string &interface, const std::string &filter,
 							bool capture_finished, std::chrono::seconds timer) {
 	auto header = render_header(data, interface, filter);
@@ -54,6 +55,11 @@ ftxui::Element View::render(const StatsSnapshot &data, const std::string &interf
  *  - Active filter
  *  - Traffic summary
  */
+
+
+
+
+
 ftxui::Element View::render_header(const StatsSnapshot &data, const std::string &interface, const std::string &filter) {
 	return hbox({
 			   vbox({
@@ -84,16 +90,26 @@ ftxui::Element View::render_transport(const StatsSnapshot &data) {
 	Table table(data.transport_rows);
 	table.SelectAll().Border(LIGHT);
 
+	for (int i=1; i<data.transport_rows.size();i++) {
+		table.SelectRow(i).Decorate(color(proto_to_color(data.transport_rows[i][0])));
+	}
+
 	table.SelectRow(0).Decorate(bold);
 	table.SelectRow(0).SeparatorVertical(LIGHT);
 	table.SelectRow(0).Decorate(bold);
 	table.SelectRow(0).Border(DOUBLE);
+
+	
 
 	return vbox({text("=== Transport protocols === ") | bold, table.Render()}) | flex;
 }
 ftxui::Element View::render_application(const StatsSnapshot &data) {
 	Table table(data.app_rows);
 	table.SelectAll().Border(LIGHT);
+	
+	for (int i=1; i<data.app_rows.size();i++) {
+		table.SelectRow(i).Decorate(color(proto_to_color(data.app_rows[i][0])));
+	}
 
 	table.SelectRow(0).Decorate(bold);
 	table.SelectRow(0).SeparatorVertical(LIGHT);
@@ -179,6 +195,10 @@ ftxui::Element View::render_packets(const StatsSnapshot &data) {
 	Table table(data.packets_rows);
 	table.SelectAll().Border(LIGHT);
 
+	for (int i=1; i<data.packets_rows.size();i++) {
+		table.SelectRow(i).Decorate(color(proto_to_color(data.packets_rows[i][1])));
+	}
+
 	table.SelectRow(0).Decorate(bold);
 	table.SelectRow(0).SeparatorVertical(LIGHT);
 	table.SelectRow(0).Decorate(bold);
@@ -187,4 +207,46 @@ ftxui::Element View::render_packets(const StatsSnapshot &data) {
 
 				 table.Render() | flex}) |
 		   flex;
+}
+
+
+ftxui::Color View::proto_to_color(const std::string proto) {
+	if (
+		proto == "TCP" |
+		proto == "HTTP" |
+		proto == "HTTPS" |
+		proto == "FTP" |
+		proto == "SSH" |
+		proto == "SMTP"
+	) {
+		return Color::Blue;
+	} else if (
+		proto == "UDP" |
+		proto == "DNS" |
+		proto == "QUIC" |
+		proto == "NTP"
+	) {
+		return Color::Green;
+	} else if (
+		proto == "ICMP" |
+		proto == "IGMP"	|
+		proto == "ICMP Echo Req" |
+		proto == "ICMP Echo Reply" |
+		proto == "ICMP Unreachable" |
+		proto == "ICMP Time Exceeded" 		
+	) {
+		return Color::Yellow;
+	} else if (
+		proto == "ICMP6" |
+		proto == "ICMPv6 Neighbor Disc"
+	) {
+		return Color::Yellow1;
+	} else if (
+		proto == "ICMP Other"
+	) {
+		return Color::Yellow2;
+	} 
+	else {
+		return Color::Red;
+	}
 }

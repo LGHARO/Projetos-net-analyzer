@@ -13,6 +13,8 @@ class View {
 										const std::string &filter);
 	static ftxui::Element render_stats(const StatsSnapshot &data);
 
+	static ftxui::Color proto_to_color(const std::string proto);
+
 	static ftxui::Element render_transport(const StatsSnapshot &data);
 	static ftxui::Element render_application(const StatsSnapshot &data);
 	static ftxui::Element render_ip(const StatsSnapshot &data);
