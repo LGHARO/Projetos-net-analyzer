@@ -98,6 +98,21 @@ int main(int argc, char **argv) {
 			screen.Exit();
 			return true;
 		}
+		if (e == ftxui::Event::ArrowUp) {
+			const int row = view.selected_row > 1 ? view.selected_row - 1 : 1;
+			view.select_packet(stats.get_snapshot(), row);
+			return true;
+		}
+		if (e == ftxui::Event::ArrowDown) {
+			const auto snapshot = stats.get_snapshot();
+			const int last_row = static_cast<int>(snapshot.packets_rows.size()) - 1;
+			if (last_row >= 1) {
+				const int row = view.selected_row < 1 ? 1
+											  : (view.selected_row < last_row ? view.selected_row + 1 : last_row);
+				view.select_packet(snapshot, row);
+			}
+			return true;
+		}
 		return true;
 	});
 
@@ -111,6 +126,7 @@ int main(int argc, char **argv) {
 			for (const auto& box : view.cell_boxes[i]) {
 				if (box.Contain(event.mouse().x, event.mouse().y)) {
 					view.hovered_row = i;
+					view.select_packet(stats.get_snapshot(), i);
 					return false;
 				}
 			}

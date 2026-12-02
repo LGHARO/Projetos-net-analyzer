@@ -244,6 +244,7 @@ void Stats::update_pairs(size_t limit) {
 void Stats::update_packets() {
 	std::lock_guard lock(mtx);
 	snapshot.packets_rows.clear();
+	snapshot.packet_payloads.clear();
 	snapshot.packets_rows.push_back(
 		{"IPVersion", "Transport protocol", "Source", "Destination", "App protocol", "DNS query"});
 
@@ -261,6 +262,7 @@ void Stats::update_packets() {
 			app_to_str(packet.application_protocol),
 			dns,
 		});
+		snapshot.packet_payloads.push_back(packet.payload);
 	}
 }
 

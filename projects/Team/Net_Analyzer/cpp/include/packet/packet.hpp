@@ -1,11 +1,13 @@
 #ifndef PACKET_HPP
 #define PACKET_HPP
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <string>
 #include <utility>
+#include <vector>
 enum IPVersion {
 	v4,
 	v6,
@@ -61,6 +63,7 @@ struct Packet {
 	uint16_t payload_len;
 
 	const uint8_t *payload_ptr;
+	std::vector<uint8_t> payload;
 
 	/* type/code do ICMP (0 para pacotes não-ICMP); usados por get_application_protocol() */
 	uint8_t icmp_type;
@@ -92,6 +95,10 @@ struct Packet {
 		: ip_version(version), transport_protocol(protocol), src(std::move(src)), dst(std::move(dst)),
 		  src_port(src_port), dst_port(dst_port), total_len(total_len), payload_len(payload), payload_ptr(payload_ptr),
 		  icmp_type(icmp_type), icmp_code(icmp_code), payload_caplen(payload_caplen) {
+		const std::size_t owned_len = payload_ptr == nullptr ? 0 : std::min<std::size_t>(payload, payload_caplen);
+		if (owned_len > 0) {
+			this->payload.assign(payload_ptr, payload_ptr + owned_len);
+		}
 		application_protocol = get_application_protocol();
 		if (application_protocol == ApplicationProtocol::DNS) {
 			parse_dns();

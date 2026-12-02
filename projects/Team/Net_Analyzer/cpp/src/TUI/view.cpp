@@ -29,7 +29,11 @@ ftxui::Element View::render(const StatsSnapshot &data, const std::string &interf
 					  }) |
 					  flex_grow;
 
-	auto right_panel = render_packets(data) | border | size(WIDTH, EQUAL, 180) | frame | vscroll_indicator;
+	auto right_panel = vbox({
+						  render_packets(data) | border | flex,
+						  render_hex_dump(data) | border | size(HEIGHT, LESS_THAN, 14) | frame | vscroll_indicator,
+					  }) |
+					  size(WIDTH, EQUAL, 180);
 
 	auto body = hbox({
 					left_panel,
@@ -208,7 +212,7 @@ ftxui::Element View::render_packets(const StatsSnapshot &data) {
             color(proto_to_color(data.packets_rows[i][1]))
         );
 
-        if (hovered_row == i) {
+        if (hovered_row == i || selected_row == i) {
             table.SelectRow(i).Decorate(inverted);
         }
 
@@ -289,4 +293,52 @@ ftxui::Element View::render_dns_log(const StatsSnapshot &data) {
 	table.SelectRow(0).SeparatorVertical(LIGHT);
 	table.SelectRow(0).Border(DOUBLE);
 	return vbox({title, table.Render() | frame | vscroll_indicator | flex});
+}
+/**
+ * @brief Renders the hex dump panel (Desafio 6), most recent first.
+ */
+ftxui::Element View::render_hex_dump(const StatsSnapshot &data) {
+	Elements rows;
+	rows.push_back(text("=== Payload hex dump ===") | bold);
+	if (!selected_packet) {
+		rows.push_back(text("Select a packet to inspect its payload") | dim);
+		return vbox(std::move(rows));
+	}
+
+	const auto &payload = selected_payload;
+
+	if (payload.empty()) {
+		rows.push_back(text("No application payload captured") | dim);
+		return vbox(std::move(rows));
+	}
+
+	for (std::size_t offset = 0; offset < payload.size(); offset += 16) {
+		std::string address = std::format("{:08x}", offset);
+		std::string hex;
+		std::string ascii;
+		for (std::size_t i = 0; i < 16; ++i) {
+			if (i == 8) hex += ' ';
+			if (offset + i < payload.size()) {
+				hex += std::format(" {:02x}", payload[offset + i]);
+				const uint8_t byte = payload[offset + i];
+				ascii += (byte >= 32 && byte <= 126) ? static_cast<char>(byte) : '.';
+			} else {
+				hex += "   ";
+				ascii += ' ';
+			}
+		}
+		rows.push_back(hbox({text(address) | dim, text(hex), text("  |" + ascii + "|")}));
+	}
+	return vbox(std::move(rows));
+}
+
+using namespace ftxui;
+
+void View::select_packet(const StatsSnapshot &data, int row) {
+	selected_row = row;
+	const std::size_t index = row > 0 ? static_cast<std::size_t>(row - 1) : 0;
+	if (row > 0 && index < data.packet_payloads.size()) {
+		selected_payload = data.packet_payloads[index];
+		selected_packet = true;
+	}
 }

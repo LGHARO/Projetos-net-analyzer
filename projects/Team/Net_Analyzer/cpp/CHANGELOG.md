@@ -129,3 +129,27 @@ basicamente adicionamos a verificacao do campo de ICMP no fluxo de parsing dos d
 - Retransmissões não substituem bytes já conhecidos; os primeiros dados recebidos para uma posição são preservados.
 - Fluxos são removidos ao receber TCP RST ou FIN.
 - Pacotes truncados são limitados ao tamanho realmente disponível no buffer do libpcap.
+
+---
+
+## 02/12/2026 — Hex Dump do Payload
+
+### Desafios concluídos
+
+- [x] **Desafio 7: Hex Dump do Payload do Pacote** (Avançado)
+
+### Adicionado
+
+- Painel de inspeção do payload na TUI, exibindo cada bloco de até 16 bytes em hexadecimal e em representação ASCII.
+- Seleção de pacotes pela tabela por clique do mouse ou pelas teclas direcionais.
+- Destaque da linha selecionada e persistência da seleção durante a atualização contínua da captura.
+- Persistência do payload em `Packet::payload`, isolando a inspeção do buffer temporário do libpcap.
+- Espelhamento dos payloads no snapshot de estatísticas para alinhar cada payload com sua linha na tabela de pacotes.
+
+### Alterado
+
+- `include/packet/packet.hpp`: acrescentado `std::vector<uint8_t> payload`; o construtor copia somente os bytes efetivamente capturados, limitado por `payload_len` e `payload_caplen`.
+- `include/stats/protocolStats.hpp` / `src/stats/protocolStats.cpp`: `StatsSnapshot::packet_payloads` passa a receber os payloads de cada pacote.
+- `include/TUI/view.hpp` / `src/TUI/view.cpp`: adicionados `select_packet()`, estado persistente da seleção e `render_hex_dump()`.
+- `src/TUI/view.cpp`: o painel direito agora contém a tabela de pacotes e o hex dump empilhados.
+- `main.cpp`: mouse e teclas `ArrowUp`/`ArrowDown` atualizam o pacote selecionado e preservam seu payload.

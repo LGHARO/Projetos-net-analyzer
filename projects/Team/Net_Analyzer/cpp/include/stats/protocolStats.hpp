@@ -52,6 +52,7 @@ struct StatsSnapshot {
 	std::vector<std::vector<std::string>> rows;
 	std::vector<std::vector<std::string>> pairs_rows;
 	std::vector<std::vector<std::string>> packets_rows;
+	std::vector<std::vector<uint8_t>> packet_payloads;
 
 	uint32_t total_p = 0, total_b = 0;
 	// bandwidth
